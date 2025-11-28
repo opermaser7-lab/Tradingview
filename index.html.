@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Beraldi TraderView</title>
+  <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0d1117;
+      color: white;
+    }
+    #menu {
+      width: 100%;
+      padding: 15px;
+      background: #161b22;
+      display: flex;
+      justify-content: center;
+      border-bottom: 1px solid #30363d;
+    }
+    select {
+      padding: 10px;
+      font-size: 16px;
+      background: #21262d;
+      border: 1px solid #30363d;
+      color: white;
+      border-radius: 6px;
+    }
+    #chart {
+      height: calc(100vh - 60px);
+      position: relative;
+    }
+    #tools {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 1000;
+    }
+    button {
+      margin-left: 5px;
+      padding: 5px 10px;
+      background: #21262d;
+      border: 1px solid #30363d;
+      color: white;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<div id="menu">
+  <select id="selector">
+    <option value="BTC">Bitcoin (BTC)</option>
+    <option value="SPX">S&P 500</option>
+    <option value="NZDUSD">NZD/USD</option>
+  </select>
+</div>
+
+<div id="chart"></div>
+
+<div id="tools">
+  <button id="pencil">Pincel</button>
+  <button id="eraser">Borrar dibujo</button>
+</div>
+
+<script>
+  // Crear gráfico
+  const chart = LightweightCharts.createChart(document.getElementById("chart"), {
+    layout: { background: { color: "#0d1117" }, textColor: "#d1d4dc" },
+    grid: { vertLines: { color: "#2a2e39" }, horzLines: { color: "#2a2e39" } },
+    rightPriceScale: { borderColor: "#2a2e39" },
+    timeScale: { borderColor: "#2a2e39" },
+  });
+
+  // Velas
+  const candles = chart.addCandlestickSeries({
+    upColor: "#00ff99",
+    downColor: "#ff4d4d",
+    borderVisible: false,
+    wickUpColor: "#00ff99",
+    wickDownColor: "#ff4d4d",
+  });
+
+  // EMA
+  const ema21 = chart.addLineSeries({ color: "#ffcc00", lineWidth: 2 });
+  const ema50 = chart.addLineSeries({ color: "#00ccff", lineWidth: 2 });
+  const ema200 = chart.addLineSeries({ color: "#ff00ff", lineWidth: 2 });
+
+  // Datos de prueba
+  const sampleData = [
+    { time: 1688000000, open: 100, high: 110, low: 90, close: 105 },
+    { time: 1688003600, open: 105, high: 115, low: 95, close: 100 },
+    { time: 1688007200, open: 100, high: 108, low: 92, close: 102 },
+    { time: 1688010800, open: 102, high: 112, low: 98, close: 107 },
+    { time: 1688014400, open: 107, high: 118, low: 105, close: 110 },
+  ];
+
+  function calcEMA(data, period) {
+    let ema = [];
+    let k = 2 / (period + 1);
+    data.forEach((d, i) => {
+      if(i === 0) ema.push(d.close);
+      else ema.push(d.close * k + ema[i-1]*(1-k));
+    });
+    return ema;
+  }
+
+  function calcIndicators(data) {
+    const e21 = calcEMA(data,21);
+    const e50 = calcEMA(data,50);
+    const e200 = calcEMA(data,200);
+    ema21.setData(data.map((d,i)=>({time:d.time, value:e21[i]})));
+    ema50.setData(data.map((d,i)=>({time:d.time, value:e50[i]})));
+    ema200.setData(data.map((d,i)=>({time:d.time, value:e200[i]})));
+  }
+
+  function loadData(symbol){
+    candles.setData(sampleData);
+    calcIndicators(sampleData);
+  }
+
+  document.getElementById("selector").addEventListener("change",(e)=>loadData(e.target.value));
+  loadData("BTC");
+
+  // Dibujo libre
+  let drawing = false;
+  const canvas = document.createElement("canvas");
+  canvas.width = chart._container.clientWidth;
+  canvas.height = chart._container.clientHeight;
+  canvas.style.position = "absolute";
+  canvas.style.left = chart._container.offsetLeft+"px";
+  canvas.style.top = chart._container.offsetTop+"px";
+  chart._container.appendChild(canvas);
+  const ctx = canvas.getContext("2d");
+
+  document.getElementById("pencil").onclick = ()=>{ drawing = true; };
+  document.getElementById("eraser").onclick = ()=>{
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+  }
+
+  canvas.addEventListener("mousedown", (e)=>{ if(drawing){ctx.beginPath(); ctx.moveTo(e.offsetX,e.offsetY);} });
+  canvas.addEventListener("mousemove", (e)=>{ if(drawing && e.buttons===1){ctx.lineTo(e.offsetX,e.offsetY); ctx.strokeStyle="#ffcc00"; ctx.lineWidth=2; ctx.stroke();} });
+  canvas.addEventListener("mouseup", ()=>{ drawing=false; });
+</script>
+
+</body>
+</html>
